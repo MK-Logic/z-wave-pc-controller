@@ -205,6 +205,11 @@ namespace ZWaveController.Commands
                     Log(cmdValue.ParamValues[0].TextValue);
                 }
             }
+            // 0xFF: the new firmware is stored and the node restarts itself. The wait time exists since version 3.
+            if (data != null && data.Length > 2 && data[2] == 0xFF)
+            {
+                ControllerSession.InterviewAfterFirmwareUpdate(srcNode, data.Length > 4 ? (data[3] << 8) + data[4] : 0);
+            }
             completedFirmwareUpdateSignal.Set();
             return null;
         }

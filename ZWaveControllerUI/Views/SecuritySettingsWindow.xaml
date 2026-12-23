@@ -96,6 +96,12 @@
             <CheckBox Content="Join with CSA" AutomationProperties.AutomationId="ID_CHK_JOIN_CSA" IsChecked="{Binding IsClientSideAuthS2Enabled, Mode=TwoWay}"
                       Visibility="{Binding IsEndDevice, Converter={StaticResource InvertBoolToVisibilityConverter}}"/>
         </StackPanel>
+        <StackPanel Margin="4" DockPanel.Dock="Top" Orientation="Horizontal" IsEnabled="{Binding IsPauseSecurity, Converter={StaticResource InvertBoolConverter}}">
+            <CheckBox Content="Support S2 version 2 (S2v2 with NLS); " AutomationProperties.AutomationId="ID_CHK_S2V2" IsChecked="{Binding IsS2V2Enabled, Mode=TwoWay}"
+                      ToolTip="If cleared, Security 2 version 1 is supported. Version 1 cannot be selected while NLS is enabled in a network."/>
+            <CheckBox Content="Report NLS Support in KEX Report (clear for tests only)" AutomationProperties.AutomationId="ID_CHK_NLS_KEX_REPORT" IsChecked="{Binding IsNlsSupportReported, Mode=TwoWay}"
+                      IsEnabled="{Binding IsS2V2Enabled}" ToolTip="S2 version 2 requires NLS Support in the KEX Report."/>
+        </StackPanel>
         <UniformGrid Margin="4" DockPanel.Dock="Top" Columns="2" Visibility="{Binding IsEndDevice, Converter={StaticResource InvertBoolToVisibilityConverter}}">
             <DockPanel Background="AliceBlue">
                 <TextBlock Width="100" Text="Network Key S0"/>

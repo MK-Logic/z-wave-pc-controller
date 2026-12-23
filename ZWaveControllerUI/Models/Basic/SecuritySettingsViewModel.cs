@@ -148,6 +148,28 @@ namespace ZWaveControllerUI.Models
             }
         }
 
+        private bool _isS2V2Enabled = true;
+        public bool IsS2V2Enabled
+        {
+            get { return _isS2V2Enabled; }
+            set
+            {
+                _isS2V2Enabled = value;
+                Notify("IsS2V2Enabled");
+            }
+        }
+
+        private bool _isNlsSupportReported = true;
+        public bool IsNlsSupportReported
+        {
+            get { return _isNlsSupportReported; }
+            set
+            {
+                _isNlsSupportReported = value;
+                Notify("IsNlsSupportReported");
+            }
+        }
+
         private byte[] _networkKeyTemp;
         /// <summary>Last used temp Network Security Key.</summary>
         public byte[] NetworkKeyTemp

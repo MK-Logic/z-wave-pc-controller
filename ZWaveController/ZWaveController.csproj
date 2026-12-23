@@ -299,6 +299,7 @@
     <Compile Include="Models\Basic\NetworkManagementModel.cs" />
     <Compile Include="Models\Basic\SecuritySettingsModel.cs" />
     <Compile Include="Models\BasicControllerSession.cs" />
+    <Compile Include="Models\BasicControllerSession.Nls.cs" />
     <Compile Include="Enums\ConfigurationFormatTypes.cs" />
     <Compile Include="Models\Basic\PayloadHistoryItem.cs" />
     <Compile Include="ChipTypeSupported.cs" />

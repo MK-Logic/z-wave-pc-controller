@@ -47,7 +47,7 @@ using ZWaveController.Services;
 
 namespace ZWaveController.Models
 {
-    public class BasicControllerSession : IControllerSession
+    public partial class BasicControllerSession : IControllerSession
     {
         public int ZWAVEPLUS_WAKE_UP_INTERVAL = 5;
         private const int WAIT_AFTER_ADD_REMOVE_NODE_TIMEOUT = 300;
@@ -206,9 +206,8 @@ namespace ZWaveController.Models
                             StopSmartListener();
                             StartSmartListener();
 
-                            // Sync NLS state from module so NLS Node List Get can be answered correctly
-                            // (runs after session is up so module NVM / 0xC0 is ready)
-                            _device.SyncNlsStateFromModule();
+                            // Runs after the session is up, so the NLS state in the module NVM is ready to be read.
+                            InitNls();
 
                             SerialPortMonitor?.Open();
                             ApplicationModel.IsNeedFirstReloadTopology = true;
@@ -250,8 +249,16 @@ namespace ZWaveController.Models
                                 }
                                 var maxPayloadSizeRes = _device.GetMaxPayloadSize();
                                 Logger.Log($"Max Payload Size = {_device.Network.TransportServiceMaxSegmentSize}");
+                                if (maxPayloadSizeRes && maxPayloadSizeRes.MaxPayloadSize > 0)
+                                {
+                                    _device.Network.Nls.MaxPayloadClassic = maxPayloadSizeRes.MaxPayloadSize;
+                                }
                                 var maxLRPayloadSizeRes = _device.GetMaxLRPayloadSize();
                                 Logger.Log($"Max LR Payload Size = {_device.Network.TransportServiceMaxLRSegmentSize}");
+                                if (maxLRPayloadSizeRes && maxLRPayloadSizeRes.MaxPayloadSize > 0)
+                                {
+                                    _device.Network.Nls.MaxPayloadLongRange = maxLRPayloadSizeRes.MaxPayloadSize;
+                                }
                             }
                             if (_device.SupportedSerialApiCommands.Contains((byte)CommandTypes.CmdGetLRChannel) &&
                                 ApplicationModel.TransmitSettingsModel.IsRfRegionLR)
@@ -616,6 +623,7 @@ namespace ZWaveController.Models
                     msg = $"Received status (0x{statusHexCode}): Firmware update completed successfully";
                     ApplicationModel.FirmwareUpdateModel.UpdateResultStatus = msg;
                     Logger.Log(msg);
+                    InterviewAfterFirmwareUpdate(node, 0);
                 }
                 else if (fwuActivationReportData.firmwareUpdateStatus == 0x00)
                 {
@@ -1964,19 +1972,32 @@ namespace ZWaveController.Models
                 StartSmartListener();
                 return null;
             }
+            if (_device is EndDevice)
+            {
+                SetEndDeviceNlsCapabilities();
+            }
 
             ControllerSessionsContainer.Config.DeleteConfiguration(_device);
             // A node in Learn Mode advertises every Command Class, whatever keys it still holds from its old network.
             SetOwnSecureCommandClasses();
             _device.Network.SetNifInclusionState(InclusionStates.NotIncluded, IsAccessEndDevice);
             WriteNodeInformation();
+            _isLearnModeActive = true;
             token = _device.SetLearnMode(learnMode, 65000, null);
             using (var logAction = ReportAction(caption, token))
             {
                 logAction.Caption = "Learn mode";
-                var ret = (SetLearnModeResult)token.WaitCompletedSignal();
-                ApplicationModel.DskPinDialog.Close();
-                Update(false);
+                SetLearnModeResult ret;
+                try
+                {
+                    ret = (SetLearnModeResult)token.WaitCompletedSignal();
+                    ApplicationModel.DskPinDialog.Close();
+                    Update(false);
+                }
+                finally
+                {
+                    _isLearnModeActive = false;
+                }
                 List<byte> cmdClasses = new List<byte>();
                 var cc = _device.Network.GetCommandClasses(_device.Network.NodeTag);
                 if (cc != null)
@@ -2122,12 +2143,18 @@ namespace ZWaveController.Models
         {
             ActionResult ret = null;
             var caption = "Reset";
+            bool wasNlsCapable = SuspendNlsForReset();
             token = _device.SetDefault(null);
             using (ReportAction(caption, token))
             {
                 ret = token.WaitCompletedSignal();
-                if (ret)
+                if (!ret)
                 {
+                    ResumeNlsAfterReset(wasNlsCapable, false);
+                }
+                else
+                {
+                    _interviewAfterFirmwareUpdate.Clear();
                     _device.Network.DelayResponseMs = 0;
                     StopSmartListener();
                     _device.Cancel(_wakeupNoMoreToken);
@@ -2140,6 +2167,7 @@ namespace ZWaveController.Models
                         Logger.LogWarning("Watchdog started.");
                     }
                     Update(isDefaultCommandClasses);
+                    ResumeNlsAfterReset(wasNlsCapable, true);
                     if (_device is EndDevice)
                     {
                         // A change of the NodeId sets the keys of the node to the enabled ones. A reset of a node that had no NodeId
@@ -2384,6 +2412,7 @@ namespace ZWaveController.Models
                         {
                             AddEndPointsForMultiChannelNode(node, nodeInfoResult.RequestEndPointCapabilities);
                         }
+                        UpdateNodeNlsState(node);
                     }
                     else
                     {
@@ -2816,6 +2845,7 @@ namespace ZWaveController.Models
             {
                 controller.GetControllerCapabilities();
                 controller.GetSucNodeId();
+                controller.SyncNlsRole();
             }
             else
             {
@@ -3051,6 +3081,9 @@ namespace ZWaveController.Models
                                 case (COMMAND_CLASS_WAKE_UP_V2.ID):
                                     rt.commandClassVersion = COMMAND_CLASS_WAKE_UP_V2.VERSION;
                                     break;
+                                case (COMMAND_CLASS_SECURITY_2.ID):
+                                    rt.commandClassVersion = _device.Network.Nls.NlsCapable ? COMMAND_CLASS_SECURITY_2_V2.VERSION : COMMAND_CLASS_SECURITY_2.VERSION;
+                                    break;
                                 case (COMMAND_CLASS_TIME_V2.ID):
                                     rt.commandClassVersion = COMMAND_CLASS_TIME_V2.VERSION;
                                     break;
@@ -3145,7 +3178,7 @@ namespace ZWaveController.Models
                 _timeParametersSupportToken = _device.SessionClient.
                     ExecuteAsync(new TimeParametersSupport(_device.Network, ControllerSessionsContainer.Config.TxOptions));
             }
-            _wakeUpResponseToken = _device.ResponseData((a) => { WakeUpNodesService.WakeUp(a.SrcNode, a.SecurityScheme, a.Options); return null; },
+            _wakeUpResponseToken = _device.ResponseData((a) => { InterviewOnWakeUp(a.SrcNode); WakeUpNodesService.WakeUp(a.SrcNode, a.SecurityScheme, a.Options); return null; },
                         ControllerSessionsContainer.Config.TxOptions, new COMMAND_CLASS_WAKE_UP.WAKE_UP_NOTIFICATION());
             WakeUpNodesService.Start();
         }
@@ -3322,6 +3355,7 @@ namespace ZWaveController.Models
                             {
                                 _device.SucNodeId = sucNodeId;
                                 (_device as Controller).GetControllerCapabilities();
+                                (_device as Controller).SyncNlsRole();
                                 ApplicationModel.NotifyControllerChanged(NotifyProperty.NodesList);
                                 StopSmartListener();
                                 StartSmartListener();
@@ -3444,6 +3478,13 @@ namespace ZWaveController.Models
             {
                 AddEndPointsForMultiChannelNode(node, nodeInfoResult.RequestEndPointCapabilities);
             }
+            if (!_device.Network.HasSecurityScheme(node, SecuritySchemeSet.ALLS2))
+            {
+                // A node without S2 may have replaced a failed node that had NLS enabled.
+                _device.Network.SetNlsState(node, false);
+            }
+            // Tries again if NLS could not be enabled right after the S2 bootstrapping.
+            UpdateNodeNlsState(node);
 
             //_applicationModel.NotifyPropertiesChanged("SelectedNodes", "SelectedNode", "Controller", "IsEndDevice");
         }
@@ -4283,6 +4324,8 @@ namespace ZWaveController.Models
             var settC = configurationItem.SecuritySettings.TestS0Settings;
 
             securitySettingsModel.IsClientSideAuthS2Enabled = _device.Network.IsCsaEnabled = configurationItem.SecuritySettings.IsCsaEnabled;
+            securitySettingsModel.IsS2V2Enabled = configurationItem.SecuritySettings.IsS2V2Enabled;
+            securitySettingsModel.IsNlsSupportReported = configurationItem.SecuritySettings.IsNlsSupportReported;
             securitySettingsModel.IsEnabledSecurityS0 = _device.Network.IsEnabledS0 = configurationItem.SecuritySettings.IsEnabledS0;
             securitySettingsModel.IsEnabledSecurityS2_UNAUTHENTICATED = _device.Network.IsEnabledS2_UNAUTHENTICATED = configurationItem.SecuritySettings.IsEnabledS2_UNAUTHENTICATED;
             securitySettingsModel.IsEnabledSecurityS2_AUTHENTICATED = _device.Network.IsEnabledS2_AUTHENTICATED = configurationItem.SecuritySettings.IsEnabledS2_AUTHENTICATED;
@@ -4485,11 +4528,18 @@ namespace ZWaveController.Models
                     return false;
                 },
                 (srcNodeId, data, isSubstituted) => { });
-            _device.SessionClient.AddSubstituteManager(sm, sm.CreateSecurityReportTask(), sm.CreateSecurityS2ReportTask(),
+            var securityTasks = new List<ActionBase>
+            {
+                sm.CreateSecurityReportTask(),
+                sm.CreateSecurityS2ReportTask(),
                 sm.CreateInclusionControllerSupportTask(
                     InclusionControllerUpdateCallback,
-                    InclusionControllerStatusUpdateCallback),
-                sm.CreateRequestProtocolCcEncryptionOperation(
+                    InclusionControllerStatusUpdateCallback)
+            };
+            // Only a controller module lets the host send encrypted protocol commands (Controller Node Send Protocol Data, 0xAC).
+            if (!_device.IsEndDeviceApi)
+            {
+                securityTasks.Add(sm.CreateRequestProtocolCcEncryptionOperation(
                     action => _device.SessionClient.ExecuteAsync(action),
                     (nodeId, payload, txStatus, txReport) => _device.SessionClient.ExecuteAsync(
                         new ZWave.BasicApplication.Operations.CompleteSendDataForNlsOperation(
@@ -4499,6 +4549,8 @@ namespace ZWaveController.Models
                             payload,
                             txStatus,
                             txReport))));
+            }
+            _device.SessionClient.AddSubstituteManager(sm, securityTasks.ToArray());
             SecurityManager = sm;
             SecurityManager.SecurityManagerInfo.CheckIfSupportSecurityCC = true;
             SetupSecurityManagerInfo(securitySettings);

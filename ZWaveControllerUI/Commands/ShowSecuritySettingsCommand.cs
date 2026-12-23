@@ -22,6 +22,8 @@ namespace ZWaveControllerUI.Commands
         {
             ApplicationModel.SecuritySettingsModel.IsEndDevice = ControllerSession.IsEndDeviceLibrary;
             ApplicationModel.SecuritySettingsModel.IsClientSideAuthS2Enabled = ControllerSession.Controller.Network.IsCsaEnabled;
+            ApplicationModel.SecuritySettingsModel.IsS2V2Enabled = ApplicationModel.ConfigurationItem.SecuritySettings.IsS2V2Enabled;
+            ApplicationModel.SecuritySettingsModel.IsNlsSupportReported = ApplicationModel.ConfigurationItem.SecuritySettings.IsNlsSupportReported;
             ApplicationModel.SecuritySettingsModel.IsEnabledSecurityS0 = ControllerSession.Controller.Network.IsEnabledS0;
             ApplicationModel.SecuritySettingsModel.IsEnabledSecurityS2_ACCESS = ControllerSession.Controller.Network.IsEnabledS2_ACCESS;
             ApplicationModel.SecuritySettingsModel.IsEnabledSecurityS2_AUTHENTICATED = ControllerSession.Controller.Network.IsEnabledS2_AUTHENTICATED;

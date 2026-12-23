@@ -21,6 +21,8 @@ namespace ZWaveController.Models
         public bool IsEnabledSecurityS2_ACCESS { get; set; } = true;
         public bool IsEnabledSecurityS0 { get; set; } = true;
         public bool IsClientSideAuthS2Enabled { get; set; }
+        public bool IsS2V2Enabled { get; set; } = true;
+        public bool IsNlsSupportReported { get; set; } = true;
         public byte[] NetworkKeyTemp { get; set; }
         public ValueSwitch<byte[]>[] TestNetworkKeys { get; set; }
         public TestS2Settings TestS2Settings { get; set; }

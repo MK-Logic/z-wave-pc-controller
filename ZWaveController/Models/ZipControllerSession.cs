@@ -2923,6 +2923,16 @@ namespace ZWaveController.Models
             throw new NotImplementedException();
         }
 
+        public bool ApplyNlsSettings(bool isS2V2Enabled, bool isNlsSupportReported)
+        {
+            throw new NotImplementedException();
+        }
+
+        public void InterviewAfterFirmwareUpdate(NodeTag node, int restartTimeSeconds)
+        {
+            // The Z/IP Gateway interviews its nodes itself.
+        }
+
         public bool SetEndDeviceRequestedKeys()
         {
             throw new NotImplementedException();

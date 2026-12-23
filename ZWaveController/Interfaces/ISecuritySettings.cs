@@ -24,6 +24,12 @@ namespace ZWaveController.Interfaces
         bool IsEnabledSecurityS2_ACCESS { get; set; }
         bool IsEnabledSecurityS0 { get; set; }
         bool IsClientSideAuthS2Enabled { get; set; }
+        /// <summary>Whether Security 2 version 2 (S2v2) with NLS is supported, otherwise version 1.</summary>
+        bool IsS2V2Enabled { get; set; }
+        /// <summary>
+        /// Whether NLS Support is set in the own KEX Report. S2v2 requires it (CC:009F.02.05.11.004), so turning it off is for tests only.
+        /// </summary>
+        bool IsNlsSupportReported { get; set; }
         /// <summary>Last used temp Network Security Key.</summary>
         byte[] NetworkKeyTemp { get; set; }
         /// <summary>Test (old:temp, permanent) Network Security Keys.</summary>

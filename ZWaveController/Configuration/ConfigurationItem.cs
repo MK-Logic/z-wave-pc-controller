@@ -689,6 +689,10 @@ namespace ZWaveController.Configuration {
         
         private bool isCsaEnabledFieldSpecified;
         
+        private bool isS2V2EnabledField = true;
+        
+        private bool isNlsSupportReportedField = true;
+        
         private bool isPausedField;
         
         private bool isPausedFieldSpecified;
@@ -730,6 +734,26 @@ namespace ZWaveController.Configuration {
             }
             set {
                 this.isCsaEnabledField = value;
+            }
+        }
+        
+        [XmlAttributeAttribute()]
+        public bool IsS2V2Enabled {
+            get {
+                return this.isS2V2EnabledField;
+            }
+            set {
+                this.isS2V2EnabledField = value;
+            }
+        }
+        
+        [XmlAttributeAttribute()]
+        public bool IsNlsSupportReported {
+            get {
+                return this.isNlsSupportReportedField;
+            }
+            set {
+                this.isNlsSupportReportedField = value;
             }
         }
         

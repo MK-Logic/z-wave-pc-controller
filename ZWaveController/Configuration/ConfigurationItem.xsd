@@ -40,6 +40,8 @@ SPDX-FileCopyrightText: Silicon Laboratories Inc. <https://www.silabs.com>
         <xs:element name="TestS0Settings" type="TestS0Settings" maxOccurs="1" minOccurs="0"/>
       </xs:sequence>
       <xs:attribute name="IsCsaEnabled" type="xs:boolean" use="optional"/>
+      <xs:attribute name="IsS2V2Enabled" type="xs:boolean" use="optional" default="true"/>
+      <xs:attribute name="IsNlsSupportReported" type="xs:boolean" use="optional" default="true"/>
       <xs:attribute name="IsPaused" type="xs:boolean" use="optional" />
       <xs:attribute name="CommandClasses" type="xs:hexBinary" use="required"/>
     </xs:complexType>

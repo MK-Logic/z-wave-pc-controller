@@ -43,6 +43,14 @@ namespace ZWaveController.Interfaces
         void Update(bool isDefaultCommandClasses);
         void SaveSecurityKeys(bool isClearFile);
         bool SetEndDeviceRequestedKeys();
+        /// <summary>
+        /// Applies the S2 version and whether NLS Support is reported in the KEX Report. False if the change is refused.
+        /// </summary>
+        bool ApplyNlsSettings(bool isS2V2Enabled, bool isNlsSupportReported);
+        /// <summary>
+        /// Interviews a node again after its firmware update, in order to enable NLS if the new firmware supports it.
+        /// </summary>
+        void InterviewAfterFirmwareUpdate(NodeTag node, int restartTimeSeconds);
         void Cancel(NodeTag cancelNode, ActionToken token);
         ActionResult SendData(NodeTag node, byte[] txData, ActionToken token);
         ActionResult SendData(NodeTag name, byte[] txData, TransmitOptions txOptions, ActionToken token);

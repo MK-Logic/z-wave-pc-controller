@@ -30,6 +30,12 @@ namespace ZWaveController.Commands
 
         protected override void ExecuteInner(object param)
         {
+            if (!ControllerSession.ApplyNlsSettings(_securitySettings.IsS2V2Enabled, _securitySettings.IsNlsSupportReported))
+            {
+                ApplicationModel.LastCommandExecutionResult = CommandExecutionResult.Failed;
+                return;
+            }
+
             if (ControllerSession.IsEndDeviceLibrary)
             {
                 ApplyEndDevice();

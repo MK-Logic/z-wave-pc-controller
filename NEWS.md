@@ -2,6 +2,14 @@
 
 All notable changes to this project will be documented in this file.
 
+## Unreleased
+
+### Added
+
+- Security 2 version 2 (S2v2) with Network Layer Security (NLS), for controllers and End Devices. It is on by default if the
+  Z-Wave module supports it, and can be switched to version 1 in the Security Settings.
+- Security Settings option to leave out NLS Support in the KEX Report, for tests only.
+
 ## 25.1.0
 
 **Full Changelog**: https://github.com/Z-Wave-Alliance/z-wave-pc-controller/commits/v25.1.0
